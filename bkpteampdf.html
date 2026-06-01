@@ -1,0 +1,651 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>BKP SPORTS | Staff Management System</title>
+
+    <!-- Libraries -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    
+    <!-- Firebase Compatibility Shims -->
+    <script src="https://www.gstatic.com/firebasejs/9.22.1/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.22.1/firebase-firestore-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.22.1/firebase-storage-compat.js"></script>
+
+    <style>
+        :root {
+            --primary: #3b82f6;
+            --primary-dark: #1d4ed8;
+            --success: #10b981;
+            --danger: #ef4444;
+            --bg-dark: #0f172a;
+            --card-dark: #1e293b;
+            --text-main: #f1f5f9;
+            --text-dim: #94a3b8;
+            --transition: all 0.3s ease;
+        }
+
+        body.light-mode {
+            --bg-dark: #f8fafc;
+            --card-dark: #ffffff;
+            --text-main: #1e293b;
+            --text-dim: #64748b;
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; }
+
+        body {
+            background-color: var(--bg-dark);
+            color: var(--text-main);
+            transition: var(--transition);
+            overflow-x: hidden;
+        }
+
+        /* Layout */
+        .wrapper { display: flex; min-height: 100vh; }
+
+        /* Sidebar */
+        .sidebar {
+            width: 260px;
+            background: var(--card-dark);
+            border-right: 1px solid rgba(255,255,255,0.1);
+            display: flex;
+            flex-direction: column;
+            position: fixed;
+            height: 100vh;
+            z-index: 1000;
+            transition: var(--transition);
+        }
+
+        .logo-section {
+            padding: 30px 20px;
+            text-align: center;
+            border-bottom: 1px solid rgba(255,255,255,0.05);
+        }
+
+        .logo-section h1 {
+            font-size: 22px;
+            letter-spacing: 2px;
+            color: var(--primary);
+            text-transform: uppercase;
+        }
+
+        .nav-links { list-style: none; padding: 20px; flex-grow: 1; }
+
+        .nav-item {
+            padding: 12px 15px;
+            margin-bottom: 10px;
+            border-radius: 8px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            transition: var(--transition);
+            color: var(--text-dim);
+        }
+
+        .nav-item:hover, .nav-item.active {
+            background: var(--primary);
+            color: white;
+        }
+
+        /* Main Content */
+        .main-content {
+            margin-left: 260px;
+            flex: 1;
+            padding: 40px;
+            width: calc(100% - 260px);
+        }
+
+        /* Responsive Sidebar */
+        @media (max-width: 992px) {
+            .sidebar { width: 70px; }
+            .sidebar span, .logo-section h1 { display: none; }
+            .main-content { margin-left: 70px; width: calc(100% - 70px); padding: 20px; }
+        }
+
+        /* Dashboard Cards */
+        .dashboard-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 30px;
+            flex-wrap: wrap;
+            gap: 20px;
+        }
+
+        .card {
+            background: var(--card-dark);
+            border-radius: 15px;
+            padding: 25px;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.2);
+            margin-bottom: 25px;
+            animation: fadeIn 0.5s ease;
+        }
+
+        /* Forms */
+        .form-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+            gap: 20px;
+        }
+
+        .input-group { margin-bottom: 15px; }
+        .input-group label { display: block; margin-bottom: 8px; font-weight: 500; font-size: 14px; }
+        .input-group input, .input-group select, .input-group textarea {
+            width: 100%;
+            padding: 12px;
+            border-radius: 8px;
+            border: 1px solid rgba(255,255,255,0.1);
+            background: rgba(0,0,0,0.2);
+            color: white;
+            outline: none;
+        }
+        body.light-mode .input-group input { background: #f1f5f9; color: #1e293b; border: 1px solid #cbd5e1; }
+
+        .btn {
+            padding: 12px 25px;
+            border-radius: 8px;
+            border: none;
+            cursor: pointer;
+            font-weight: 600;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            transition: var(--transition);
+        }
+
+        .btn-primary { background: var(--primary); color: white; }
+        .btn-success { background: var(--success); color: white; }
+        .btn-danger { background: var(--danger); color: white; }
+        .btn:hover { filter: brightness(1.2); transform: translateY(-2px); }
+
+        /* Table */
+        .table-responsive { overflow-x: auto; }
+        table { width: 100%; border-collapse: collapse; margin-top: 20px; }
+        th { background: rgba(0,0,0,0.1); text-align: left; padding: 15px; color: var(--text-dim); }
+        td { padding: 15px; border-bottom: 1px solid rgba(255,255,255,0.05); }
+
+        /* PDF Preview Area (Hidden) */
+        #pdf-render-area {
+            position: absolute;
+            left: -9999px;
+            top: 0;
+            width: 800px;
+            background: white;
+            color: black;
+            padding: 40px;
+            border: 15px double #1e293b;
+        }
+
+        .pdf-header { text-align: center; border-bottom: 2px solid #1e293b; padding-bottom: 20px; margin-bottom: 30px; }
+        .pdf-watermark {
+            position: absolute;
+            top: 50%; left: 50%;
+            transform: translate(-50%, -50%) rotate(-45deg);
+            font-size: 100px;
+            color: rgba(0,0,0,0.03);
+            white-space: nowrap;
+            pointer-events: none;
+            z-index: 0;
+        }
+
+        .staff-img-pdf { width: 120px; height: 150px; border: 2px solid #333; object-fit: cover; }
+
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+
+        /* Loading Overlay */
+        #loader {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.8); display: none; justify-content: center;
+            align-items: center; z-index: 9999; flex-direction: column;
+        }
+        .spinner { width: 50px; height: 50px; border: 5px solid #f3f3f3; border-top: 5px solid var(--primary); border-radius: 50%; animation: spin 1s linear infinite; }
+        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+    </style>
+</head>
+<body class="dark-mode" id="body">
+
+    <div id="loader">
+        <div class="spinner"></div>
+        <p style="margin-top: 15px; color: white;">Processing... Please wait</p>
+    </div>
+
+    <div class="wrapper">
+        <!-- Sidebar -->
+        <aside class="sidebar">
+            <div class="logo-section">
+                <i class="fas fa-gamepad fa-2x" style="color: var(--primary);"></i>
+                <h1>BKP SPORTS</h1>
+            </div>
+            <ul class="nav-links">
+                <li class="nav-item active" onclick="switchTab('dashboard')">
+                    <i class="fas fa-th-large"></i> <span>Dashboard</span>
+                </li>
+                <li class="nav-item" onclick="switchTab('add-staff')">
+                    <i class="fas fa-user-plus"></i> <span>Add New Staff</span>
+                </li>
+                <li class="nav-item" onclick="toggleTheme()">
+                    <i class="fas fa-adjust"></i> <span>Toggle Theme</span>
+                </li>
+            </ul>
+        </aside>
+
+        <!-- Main Content -->
+        <main class="main-content">
+            
+            <!-- Dashboard View -->
+            <section id="view-dashboard">
+                <div class="dashboard-header">
+                    <h2>Staff Directory</h2>
+                    <div style="display: flex; gap: 10px;">
+                        <input type="text" id="searchBox" placeholder="Search name/ID..." style="padding: 10px; border-radius: 8px; border: none;" onkeyup="filterTable()">
+                        <button class="btn btn-primary" onclick="switchTab('add-staff')"><i class="fas fa-plus"></i> New Staff</button>
+                    </div>
+                </div>
+
+                <div class="card">
+                    <div class="table-responsive">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>Photo</th>
+                                    <th>Staff ID</th>
+                                    <th>Full Name</th>
+                                    <th>Position</th>
+                                    <th>Mobile</th>
+                                    <th>Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody id="staffTableBody">
+                                <!-- Data from Firebase -->
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Add/Edit Staff Form -->
+            <section id="view-form" style="display: none;">
+                <div class="dashboard-header">
+                    <h2 id="formTitle">Register New Staff</h2>
+                    <button class="btn btn-danger" onclick="switchTab('dashboard')">Cancel</button>
+                </div>
+
+                <form id="staffForm">
+                    <input type="hidden" id="docId">
+                    
+                    <div class="card">
+                        <h3 style="margin-bottom: 20px; color: var(--primary);"><i class="fas fa-id-card"></i> Personal Information</h3>
+                        <div class="form-grid">
+                            <div class="input-group">
+                                <label>Staff ID</label>
+                                <input type="text" id="staffId" readonly>
+                            </div>
+                            <div class="input-group">
+                                <label>Full Name *</label>
+                                <input type="text" id="fullName" required>
+                            </div>
+                            <div class="input-group">
+                                <label>Father Name</label>
+                                <input type="text" id="fatherName">
+                            </div>
+                            <div class="input-group">
+                                <label>Date of Birth</label>
+                                <input type="date" id="dob">
+                            </div>
+                            <div class="input-group">
+                                <label>Gender</label>
+                                <select id="gender">
+                                    <option value="Male">Male</option>
+                                    <option value="Female">Female</option>
+                                    <option value="Other">Other</option>
+                                </select>
+                            </div>
+                            <div class="input-group">
+                                <label>Mobile Number *</label>
+                                <input type="tel" id="mobile" required>
+                            </div>
+                            <div class="input-group">
+                                <label>Email Address</label>
+                                <input type="email" id="email">
+                            </div>
+                            <div class="input-group">
+                                <label>Aadhaar Number</label>
+                                <input type="text" id="aadhaar">
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="card">
+                        <h3 style="margin-bottom: 20px; color: var(--primary);"><i class="fas fa-map-marked-alt"></i> Address & Employment</h3>
+                        <div class="form-grid">
+                            <div class="input-group" style="grid-column: span 2;">
+                                <label>Full Address</label>
+                                <input type="text" id="address">
+                            </div>
+                            <div class="input-group">
+                                <label>State</label>
+                                <input type="text" id="state">
+                            </div>
+                            <div class="input-group">
+                                <label>Qualification</label>
+                                <input type="text" id="qualification">
+                            </div>
+                            <div class="input-group">
+                                <label>Staff Position *</label>
+                                <input type="text" id="position" required placeholder="e.g. Moderator">
+                            </div>
+                            <div class="input-group">
+                                <label>Department</label>
+                                <input type="text" id="department">
+                            </div>
+                            <div class="input-group">
+                                <label>Monthly Salary</label>
+                                <input type="number" id="salary">
+                            </div>
+                            <div class="input-group">
+                                <label>Joining Date</label>
+                                <input type="date" id="joiningDate">
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="card">
+                        <h3 style="margin-bottom: 20px; color: var(--primary);"><i class="fas fa-upload"></i> Document Uploads</h3>
+                        <div class="form-grid">
+                            <div class="input-group">
+                                <label>Staff Photo</label>
+                                <input type="file" id="photoFile" accept="image/*">
+                            </div>
+                            <div class="input-group">
+                                <label>Aadhaar Front</label>
+                                <input type="file" id="aadhaarFrontFile" accept="image/*">
+                            </div>
+                            <div class="input-group">
+                                <label>Aadhaar Back</label>
+                                <input type="file" id="aadhaarBackFile" accept="image/*">
+                            </div>
+                        </div>
+                    </div>
+
+                    <div style="margin-bottom: 50px;">
+                        <button type="submit" class="btn btn-success" style="width: 100%; justify-content: center; font-size: 18px;">
+                            <i class="fas fa-save"></i> SAVE DATA TO CLOUD
+                        </button>
+                    </div>
+                </form>
+            </section>
+        </main>
+    </div>
+
+    <!-- HIDDEN PDF RENDERING TEMPLATE -->
+    <div id="pdf-render-area">
+        <div class="pdf-watermark">BKP SPORTS</div>
+        <div class="pdf-header">
+            <h1 style="font-size: 28px; color: #1e3a8a; margin-bottom: 5px;">BKP SPORTS</h1>
+            <p style="text-transform: uppercase; letter-spacing: 1px; font-weight: bold; color: #333;">Employment & Confidentiality Agreement</p>
+        </div>
+
+        <div style="display: flex; justify-content: space-between; margin-bottom: 20px;">
+            <div>
+                <p><strong>Agreement No:</strong> <span id="pdf-ag-no"></span></p>
+                <p><strong>Date:</strong> <span id="pdf-ag-date"></span></p>
+            </div>
+            <img id="pdf-img" src="" class="staff-img-pdf" alt="Staff Photo">
+        </div>
+
+        <div style="background: #f1f5f9; padding: 10px; margin-bottom: 15px; font-weight: bold; border-left: 5px solid #1e3a8a;">
+            STAFF PERSONAL INFORMATION
+        </div>
+        <table style="width:100%; border:none; margin-bottom: 20px; font-size: 14px; line-height: 1.8;">
+            <tr><td><strong>Name:</strong></td><td id="pdf-name"></td><td><strong>Father Name:</strong></td><td id="pdf-fname"></td></tr>
+            <tr><td><strong>DOB:</strong></td><td id="pdf-dob"></td><td><strong>Position:</strong></td><td id="pdf-pos"></td></tr>
+            <tr><td><strong>Mobile:</strong></td><td id="pdf-mob"></td><td><strong>Email:</strong></td><td id="pdf-mail"></td></tr>
+            <tr><td><strong>Aadhaar:</strong></td><td id="pdf-adh"></td><td><strong>Address:</strong></td><td id="pdf-addr"></td></tr>
+        </table>
+
+        <div style="background: #f1f5f9; padding: 10px; margin-bottom: 15px; font-weight: bold; border-left: 5px solid #1e3a8a;">
+            TERMS AND CONDITIONS
+        </div>
+        <div style="font-size: 11.5px; line-height: 1.6; text-align: justify;">
+            <p>1. The staff member agrees to work according to <strong>BKP SPORTS</strong> policies and regulations.</p>
+            <p>2. The staff member shall maintain absolute confidentiality of all company projects, tournament data, and client information.</p>
+            <p>3. The staff member must perform assigned duties honestly, ethically, and in a professional manner at all times.</p>
+            <p>4. The staff member shall not misuse company resources, digital assets, or official social media credentials.</p>
+            <p>5. Resignation requires a 30-day notice period. Failure to comply may result in salary forfeiture.</p>
+            <p>6. Any violation of company rules or misconduct may result in immediate termination without notice.</p>
+            <p>7. The staff member confirms that all documents and information provided are 100% authentic.</p>
+            <p>8. BKP SPORTS reserves the right to modify future policies which the staff agrees to follow.</p>
+        </div>
+
+        <div style="margin-top: 60px; display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 20px; text-align: center;">
+            <div style="border-top: 1px solid #000; padding-top: 10px; font-size: 12px;">
+                <strong>Admin Signature 1</strong><br>Authorized Signatory
+            </div>
+            <div style="border-top: 1px solid #000; padding-top: 10px; font-size: 12px;">
+                <strong>Admin Signature 2</strong><br>HR Department
+            </div>
+            <div style="border-top: 1px solid #000; padding-top: 10px; font-size: 12px;">
+                <strong id="pdf-staff-sign-name">Staff Name</strong><br>Staff Signature
+            </div>
+        </div>
+
+        <div style="position: absolute; bottom: 20px; left: 0; width: 100%; text-align: center; font-size: 10px; color: #666; border-top: 1px solid #eee; padding-top: 10px;">
+            This is a digitally generated document by BKP SPORTS Management System. 
+        </div>
+    </div>
+
+    <script>
+        // --- Firebase Configuration ---
+        const firebaseConfig = {
+            apiKey: "AIzaSyBOpXx4eRbd3YPYjNQUNTmmiyN0wF3PXZU",
+            authDomain: "bkp-team-members.firebaseapp.com",
+            projectId: "bkp-team-members",
+            storageBucket: "bkp-team-members.firebasestorage.app",
+            messagingSenderId: "855551962881",
+            appId: "1:855551962881:web:7e7834b0eb26dddeec3500",
+            measurementId: "G-5ER1WD7SL8"
+        };
+
+        // Initialize Firebase
+        firebase.initializeApp(firebaseConfig);
+        const db = firebase.firestore();
+        const storage = firebase.storage();
+
+        let currentStaffList = [];
+
+        // --- Core Functions ---
+
+        window.onload = () => {
+            fetchStaff();
+            generateStaffId();
+        };
+
+        function switchTab(tab) {
+            document.getElementById('view-dashboard').style.display = tab === 'dashboard' ? 'block' : 'none';
+            document.getElementById('view-form').style.display = tab === 'add-staff' ? 'block' : 'none';
+            
+            document.querySelectorAll('.nav-item').forEach(el => el.classList.remove('active'));
+            if(tab === 'dashboard') document.querySelector('.nav-item:nth-child(1)').classList.add('active');
+            else document.querySelector('.nav-item:nth-child(2)').classList.add('active');
+            
+            if(tab === 'add-staff') {
+                document.getElementById('staffForm').reset();
+                document.getElementById('docId').value = "";
+                document.getElementById('formTitle').innerText = "Register New Staff";
+                generateStaffId();
+            }
+        }
+
+        function generateStaffId() {
+            const rand = Math.floor(1000 + Math.random() * 9000);
+            document.getElementById('staffId').value = "BKP-" + rand;
+        }
+
+        function toggleTheme() {
+            document.getElementById('body').classList.toggle('light-mode');
+        }
+
+        async function uploadFile(file, folder) {
+            if(!file) return "";
+            const ref = storage.ref().child(`${folder}/${Date.now()}_${file.name}`);
+            const snapshot = await ref.put(file);
+            return await snapshot.ref.getDownloadURL();
+        }
+
+        // --- CRUD Operations ---
+
+        document.getElementById('staffForm').onsubmit = async (e) => {
+            e.preventDefault();
+            document.getElementById('loader').style.display = 'flex';
+
+            try {
+                const photoUrl = await uploadFile(document.getElementById('photoFile').files[0], 'photos');
+                const docId = document.getElementById('docId').value;
+
+                const staffData = {
+                    staffId: document.getElementById('staffId').value,
+                    fullName: document.getElementById('fullName').value,
+                    fatherName: document.getElementById('fatherName').value,
+                    dob: document.getElementById('dob').value,
+                    gender: document.getElementById('gender').value,
+                    mobile: document.getElementById('mobile').value,
+                    email: document.getElementById('email').value,
+                    aadhaar: document.getElementById('aadhaar').value,
+                    address: document.getElementById('address').value,
+                    state: document.getElementById('state').value,
+                    qualification: document.getElementById('qualification').value,
+                    position: document.getElementById('position').value,
+                    department: document.getElementById('department').value,
+                    salary: document.getElementById('salary').value,
+                    joiningDate: document.getElementById('joiningDate').value,
+                    photo: photoUrl || (docId ? currentStaffList.find(s => s.id === docId).photo : "https://via.placeholder.com/150"),
+                    createdAt: firebase.firestore.FieldValue.serverTimestamp()
+                };
+
+                if (docId) {
+                    await db.collection("staff").doc(docId).update(staffData);
+                } else {
+                    await db.collection("staff").add(staffData);
+                }
+
+                alert("Data saved successfully to BKP SPORTS Database!");
+                switchTab('dashboard');
+                fetchStaff();
+            } catch (error) {
+                console.error(error);
+                alert("Error saving data!");
+            } finally {
+                document.getElementById('loader').style.display = 'none';
+            }
+        };
+
+        function fetchStaff() {
+            db.collection("staff").orderBy("createdAt", "desc").onSnapshot((snapshot) => {
+                const tbody = document.getElementById('staffTableBody');
+                tbody.innerHTML = "";
+                currentStaffList = [];
+
+                snapshot.forEach((doc) => {
+                    const data = doc.data();
+                    data.id = doc.id;
+                    currentStaffList.push(data);
+
+                    tbody.innerHTML += `
+                        <tr>
+                            <td><img src="${data.photo}" style="width:45px; height:45px; border-radius:50%; object-fit:cover;"></td>
+                            <td><b>${data.staffId}</b></td>
+                            <td>${data.fullName}</td>
+                            <td>${data.position}</td>
+                            <td>${data.mobile}</td>
+                            <td>
+                                <button class="btn btn-primary" style="padding:5px 10px" onclick="generateAgreement('${doc.id}')"><i class="fas fa-file-pdf"></i></button>
+                                <button class="btn btn-success" style="padding:5px 10px" onclick="editStaff('${doc.id}')"><i class="fas fa-edit"></i></button>
+                                <button class="btn btn-danger" style="padding:5px 10px" onclick="deleteStaff('${doc.id}')"><i class="fas fa-trash"></i></button>
+                            </td>
+                        </tr>
+                    `;
+                });
+            });
+        }
+
+        async function deleteStaff(id) {
+            if(confirm("Delete this staff record permanently?")) {
+                await db.collection("staff").doc(id).delete();
+            }
+        }
+
+        function editStaff(id) {
+            const staff = currentStaffList.find(s => s.id === id);
+            switchTab('add-staff');
+            document.getElementById('formTitle').innerText = "Edit Staff Details";
+            document.getElementById('docId').value = staff.id;
+            
+            document.getElementById('staffId').value = staff.staffId;
+            document.getElementById('fullName').value = staff.fullName;
+            document.getElementById('fatherName').value = staff.fatherName;
+            document.getElementById('dob').value = staff.dob;
+            document.getElementById('gender').value = staff.gender;
+            document.getElementById('mobile').value = staff.mobile;
+            document.getElementById('email').value = staff.email;
+            document.getElementById('aadhaar').value = staff.aadhaar;
+            document.getElementById('address').value = staff.address;
+            document.getElementById('state').value = staff.state;
+            document.getElementById('qualification').value = staff.qualification;
+            document.getElementById('position').value = staff.position;
+            document.getElementById('department').value = staff.department;
+            document.getElementById('salary').value = staff.salary;
+            document.getElementById('joiningDate').value = staff.joiningDate;
+        }
+
+        function filterTable() {
+            const val = document.getElementById('searchBox').value.toLowerCase();
+            const rows = document.querySelectorAll('#staffTableBody tr');
+            rows.forEach(row => {
+                row.style.display = row.innerText.toLowerCase().includes(val) ? '' : 'none';
+            });
+        }
+
+        // --- PDF Generation Logic ---
+
+        async function generateAgreement(id) {
+            const staff = currentStaffList.find(s => s.id === id);
+            document.getElementById('loader').style.display = 'flex';
+
+            // Populate PDF Template
+            document.getElementById('pdf-ag-no').innerText = 'AGR-' + staff.staffId;
+            document.getElementById('pdf-ag-date').innerText = new Date().toLocaleDateString();
+            document.getElementById('pdf-img').src = staff.photo;
+            document.getElementById('pdf-name').innerText = staff.fullName;
+            document.getElementById('pdf-fname').innerText = staff.fatherName;
+            document.getElementById('pdf-dob').innerText = staff.dob;
+            document.getElementById('pdf-pos').innerText = staff.position;
+            document.getElementById('pdf-mob').innerText = staff.mobile;
+            document.getElementById('pdf-mail').innerText = staff.email;
+            document.getElementById('pdf-adh').innerText = staff.aadhaar;
+            document.getElementById('pdf-addr').innerText = staff.address + ", " + staff.state;
+            document.getElementById('pdf-staff-sign-name').innerText = staff.fullName;
+
+            // Wait for image to load in hidden div
+            await new Promise(r => setTimeout(r, 1000));
+
+            const element = document.getElementById('pdf-render-area');
+            
+            html2canvas(element, { scale: 2, useCORS: true }).then(canvas => {
+                const imgData = canvas.toDataURL('image/png');
+                const pdf = new jspdf.jsPDF('p', 'mm', 'a4');
+                const pageWidth = pdf.internal.pageSize.getWidth();
+                const pageHeight = (canvas.height * pageWidth) / canvas.width;
+                
+                pdf.addImage(imgData, 'PNG', 0, 0, pageWidth, pageHeight);
+                pdf.save(`Agreement_BKP_${staff.fullName}.pdf`);
+                document.getElementById('loader').style.display = 'none';
+            });
+        }
+    </script>
+</body>
+</html>
